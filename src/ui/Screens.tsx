@@ -13,8 +13,9 @@ import { applyTheme, loadTheme, type Theme } from '../app/theme';
 
 const pickL = (lang: string) => (b: [string, string]) => (lang === 'el' ? b[1] : b[0]);
 
-export function Hud({ save, title, onHome, onMap, onCodex, liveAvail, onLive, onSettings }: {
-  save: Save; title?: string; onHome: () => void; onMap: () => void; onCodex: () => void;
+export function Hud({ save, title, onHome, onMap, onCodex, onRanks, callsign, online, onAccount, liveAvail, onLive, onSettings }: {
+  save: Save; title?: string; onHome: () => void; onMap: () => void; onCodex: () => void; onRanks: () => void;
+  callsign?: string; online: boolean; onAccount: () => void;
   liveAvail: string | null; onLive: () => void; onSettings: () => void;
 }) {
   const t = useT();
@@ -37,6 +38,7 @@ export function Hud({ save, title, onHome, onMap, onCodex, liveAvail, onLive, on
       <nav className="hud-nav">
         <button onClick={onMap}>{t('Missions', 'Αποστολές')}</button>
         <button onClick={onCodex}>{t('Codex', 'Κώδικας')}</button>
+        {online && <button onClick={onRanks}>{t('Leaderboard', 'Κατάταξη')}</button>}
       </nav>
       {title && <span className="hud-title">{title}</span>}
       <div className="hud-rank" title={next ? t(`${next.min - xp} XP to ${next.name[0]}`, `${next.min - xp} XP ως ${next.name[1]}`) : ''}>
@@ -44,6 +46,11 @@ export function Hud({ save, title, onHome, onMap, onCodex, liveAvail, onLive, on
         <span className="hud-xpbar"><i style={{ width: `${pct * 100}%` }} /></span>
         <span className="hud-xp">{xp} XP</span>
       </div>
+      {online && (
+        <button className="hud-callsign" onClick={onAccount} title={callsign ? t('Sign out', 'Αποσύνδεση') : t('Sign in', 'Σύνδεση')}>
+          {callsign ? <>◉ {callsign}</> : t('Sign in', 'Σύνδεση')}
+        </button>
+      )}
       <span className="hud-badges" title={t('Badges', 'Σήματα')}>★ {save.badges.length}/{BADGES.length}</span>
       <button
         className={`hud-mode${save.settings.live && liveAvail ? ' live' : ''}`}
@@ -124,7 +131,7 @@ export function MapScreen({ save, onLaunch }: { save: Save; onLaunch: (m: Missio
           return (
             <button
               key={m.id}
-              className={`node${unlocked ? '' : ' locked'}${done ? ' done' : ''}${sel === m ? ' sel' : ''}`}
+              className={`node${unlocked ? '' : ' locked'}${done ? ' done' : ''}${sel === m ? ' sel' : ''}${m.side === 'blue' ? ' blue' : ''}`}
               style={{ left: `${x}%`, top: `${y}%` }}
               onClick={() => setSel(m)}
               onDoubleClick={() => unlocked && onLaunch(m)}

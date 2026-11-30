@@ -7,6 +7,7 @@ import { checkFlag } from '../game/check';
 import { newShell, type Shell } from '../nmap/shell';
 import { runBlue } from '../blue/ctx';
 import type { RunCtx } from '../game/types';
+import { Soc, type WireRun } from './Soc';
 import { liveEligible, runLive } from '../nmap/live';
 import { useLang, useT } from '../app/i18n';
 import { Radar, type RadarRun } from './Radar';
@@ -43,6 +44,8 @@ export function MissionScreen({ mission, save, update, live, onMap, onNext }: {
   const [progress, setProgress] = useState<{ label: string; pct: number }>();
   // The storm-cloud bar over the radar: set per scan, kept at 1 for a moment after it lands.
   const [scanPct, setScanPct] = useState<number>();
+  const [wire, setWire] = useState<WireRun | null>(null);
+  const [version, setVersion] = useState(0);
   const blue = mission.side === 'blue';
   const [run, setRun] = useState<RadarRun | null>(null);
   const [brief, setBrief] = useState(() => !save.briefed.includes(mission.id));
@@ -100,6 +103,7 @@ export function MissionScreen({ mission, save, update, live, onMap, onNext }: {
     if (!line.trim()) { setLines((l) => [...l, { kind: 'cmd', text: '' }]); return; }
     setLines((l) => [...l, { kind: 'cmd', text: line }]);
     const { out, ctx } = runBlue(shell, line);
+    setVersion((v) => v + 1);
     // Objectives see the same context the tests build: the scan plus the blue-team state.
     const checkObjectives = (wasLive: boolean) => {
       const c: RunCtx = { ...ctx, live: wasLive };
@@ -130,6 +134,7 @@ export function MissionScreen({ mission, save, update, live, onMap, onNext }: {
     const duration = Math.min(5, Math.max(1.3, 1.2 + Math.log10(1 + scan.seconds) * 1.1));
     const start = performance.now() / 1000;
     setRun({ result: scan, start, duration });
+    if (out.packets?.length) setWire({ packets: out.packets, alerts: out.alerts ?? [], start, duration });
     if (out.alerts?.length && radarBox.current) { const el = radarBox.current; setTimeout(() => fx.alertFired(el, out.alerts!.length), duration * 600); }
     setBusy(true);
     if (radarBox.current) { fx.launch(radarBox.current); if (scan.seconds > 60) fx.rumble(radarBox.current); }
@@ -189,17 +194,24 @@ export function MissionScreen({ mission, save, update, live, onMap, onNext }: {
       </aside>
       <section className="op-main">
         <div className="radar-box" ref={radarBox}>
-          <Radar
+          {blue ? (
+            <Soc shell={shell} run={wire} version={version} onRulesSaved={(text, ok) => {
+              setVersion((v) => v + 1);
+              setLines((l) => [...l, { kind: 'sys', text: ok ? t('local.rules saved and loaded.', 'Το local.rules αποθηκεύτηκε και φορτώθηκε.') : t('local.rules has errors: fix them and save again.', 'Το local.rules έχει σφάλματα: διορθώστε τα και αποθηκεύστε ξανά.') }]);
+              if (ok) submit('suricata -T -S local.rules');
+              void text;
+            }} />
+          ) : <Radar
             run={run}
             target={mission.target}
             onLit={(x, y, first) => fx.portOpen(x, y, first)}
             label={{ up: t('up', 'ενεργοί'), ports: t('open', 'ανοιχτές'), firewall: t('FIREWALL', 'ΤΕΙΧΟΣ ΠΡΟΣΤΑΣΙΑΣ'), operator: t('you', 'εσείς') }}
-          />
-          <div className="radar-legend">
+          />}
+          {!blue && <div className="radar-legend">
             <span className="lg open">open</span><span className="lg closed">closed</span><span className="lg filt">filtered</span><span className="lg probe">{t('probe', 'πακέτο')}</span>
-          </div>
+          </div>}
           {live && <div className="live-tag">LIVE · scanme.nmap.org</div>}
-          {scanPct !== undefined && (
+          {scanPct !== undefined && !blue && (
             <div className="radar-progress">
               <SkProgress value={scanPct} label={t('Scan progress', 'Πρόοδος σάρωσης')} doneLabel={t('Scan complete ✓', 'Η σάρωση ολοκληρώθηκε ✓')} />
             </div>

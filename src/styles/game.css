@@ -407,6 +407,43 @@ kbd { font-size: 11px; padding: 1px 5px; border: 1px solid var(--line-2); border
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
 }
+
+/* ---------- online: sign-in, leaderboard ---------- */
+.hud-callsign { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border: 1px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 8%, transparent); color: var(--ink); }
+.signin { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: color-mix(in srgb, var(--void) 85%, transparent); backdrop-filter: blur(8px); }
+.si-card { width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 28px; background: var(--deck); border: 1px solid var(--hot); box-shadow: 0 0 60px color-mix(in srgb, var(--hot) 25%, transparent); animation: rise 0.35s cubic-bezier(.2,1.3,.4,1); }
+.si-card h2 { margin: 0; font-size: 32px; }
+.si-note { margin: 0; color: var(--dim); font-size: 14px; }
+.si-card label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
+.si-card input { background: var(--void); border: 1px solid var(--line-2); color: var(--ink); font: 15px var(--mono); padding: 9px 10px; }
+.si-card input:focus { outline: none; border-color: var(--hot); }
+.si-alt { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ranks { position: absolute; inset: 0; overflow-y: auto; padding: 30px 5vw 60px; }
+.ranks h1 { font-size: 44px; margin: 0; }
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin: 10px 0 26px; min-height: 230px; }
+.pod { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 180px; }
+.pod b { font-size: 20px; }
+.pod-place { font: 700 40px var(--display); color: var(--amber); }
+.pod-xp { font-family: var(--mono); color: var(--cyan); }
+.pod-rank { color: var(--dim); font-size: 13px; }
+.pod-block { display: block; width: 100%; margin-top: 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 40%, var(--deck)), var(--deck)); border: 1px solid var(--amber); }
+.pod.p1 .pod-block { height: 110px; } .pod.p2 .pod-block { height: 74px; } .pod.p3 .pod-block { height: 50px; }
+.pod.p1 .pod-place { font-size: 56px; text-shadow: 0 0 24px color-mix(in srgb, var(--amber) 60%, transparent); }
+.pod.me b { color: var(--hot); }
+.ranks-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+.lb { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lb th { text-align: left; color: var(--faint); font-weight: 400; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.lb td { padding: 7px 8px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
+.lb td:nth-child(2) { font-family: var(--display); font-weight: 700; }
+.lb tr.me td { background: color-mix(in srgb, var(--hot) 12%, transparent); }
+.feed { list-style: none; padding: 0; margin: 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.feed li { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 8px; align-items: baseline; }
+.feed li span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed time { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.feed em { font-style: normal; color: var(--cyan); font-family: var(--mono); }
+.fb { color: var(--hot); }
+@media (max-width: 900px) { .ranks-grid { grid-template-columns: 1fr; } .podium { min-height: 0; } }
+
 /* ---------- Sakuga VFX components, themed ---------- */
 :root {
   --sk-card: var(--deck); --sk-ink: var(--ink); --sk-dim: var(--dim); --sk-soft: var(--line-2);
@@ -420,3 +457,35 @@ kbd { font-size: 11px; padding: 1px 5px; border: 1px solid var(--line-2); border
 .mp-locked { color: var(--faint); font-size: 14px; }
 .radar-progress { position: absolute; right: 22px; bottom: 6px; pointer-events: none; }
 .sk-toast { position: fixed; left: 24px; bottom: 24px; z-index: 65; }
+.obj-chip { font: 600 10px var(--mono); padding: 1px 6px; border: 1px solid currentColor; text-transform: none; }
+.obj-chip.recall { color: var(--violet); } .obj-chip.predict { color: var(--amber); } .obj-chip.lab { color: var(--cyan); }
+
+/* ---------- SOC console (blue missions) ---------- */
+.soc { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.soc-tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+.soc-tabs button { background: none; border: 1px solid transparent; border-bottom: 0; padding: 6px 14px; color: var(--dim); font: 600 13px var(--mono); }
+.soc-tabs button.on { color: var(--ink); border-color: var(--line); background: var(--deck); box-shadow: inset 0 2px 0 var(--cyan); }
+.soc-count { font-style: normal; margin-left: 6px; padding: 0 6px; background: var(--hot); color: var(--on-hot); border-radius: 8px; font-size: 11px; }
+.soc-body { position: relative; flex: 1; min-height: 0; }
+.wire { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wire-legend { position: absolute; left: 12px; top: 8px; display: flex; gap: 12px; flex-wrap: wrap; font: 11px var(--mono); color: var(--dim); }
+.wire-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.soc-empty { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); margin: 0; color: var(--faint); font-size: 13px; text-align: center; width: min(560px, 90%); }
+.rules { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 280px; gap: 10px; padding: 10px; }
+.rules textarea { resize: none; background: var(--void); color: var(--ink); border: 1px solid var(--line-2); font: 12.5px/1.5 var(--mono); padding: 10px; white-space: pre; overflow: auto; }
+.rules textarea:focus { outline: none; border-color: var(--cyan); }
+.rules-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+.rules-stat { margin: 0; font: 12px var(--mono); color: var(--dim); }
+.rules-out { margin: 0; font: 11.5px/1.45 var(--mono); white-space: pre-wrap; padding: 8px; border-left: 3px solid; }
+.rules-out.ok { border-color: var(--cyan); color: var(--cyan); } .rules-out.bad { border-color: var(--hot); color: var(--hot); }
+.loglist { position: absolute; inset: 0; overflow: auto; padding: 8px 10px; margin: 0; }
+.fastlog { font: 12px/1.5 var(--mono); white-space: pre; color: var(--ink-2); }
+.eve-row { border-bottom: 1px solid var(--line); font-size: 13px; }
+.eve-row summary { display: grid; grid-template-columns: 1.4fr 110px 1.4fr 60px; gap: 10px; padding: 6px 2px; cursor: pointer; font-family: var(--mono); font-size: 12px; }
+.eve-row summary b { font-family: var(--display); font-size: 13px; color: var(--hot); }
+.eve-row pre { margin: 0 0 8px; padding: 8px; background: var(--void); font-size: 11.5px; color: var(--ink-2); overflow: auto; }
+.sev.s1 { color: var(--hot); } .sev.s2 { color: var(--amber); } .sev.s3 { color: var(--dim); }
+.node.blue .node-hex polygon { stroke: var(--unf); }
+.node.blue:not(.locked) .node-hex text { fill: var(--unf); }
+.node.blue.sel .node-hex polygon { fill: var(--unf); filter: drop-shadow(0 0 12px color-mix(in srgb, var(--unf) 60%, transparent)); }
+.node.blue.sel .node-hex text { fill: var(--void); }
