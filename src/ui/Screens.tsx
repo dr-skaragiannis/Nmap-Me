@@ -9,12 +9,16 @@ import { useLang, useT } from '../app/i18n';
 import { Radar, type RadarRun } from './Radar';
 import { BadgeIcon } from './BadgeIcon';
 import { SkButton } from './Sakuga';
+import { serverUrl, setServerUrl } from '../game/cloud';
+import { exportRecord, importRecord } from '../game/analytics';
+import { loadProfile, localName, storeLocalName, storeProfile } from '../game/profile';
 import { applyTheme, loadTheme, type Theme } from '../app/theme';
 
 const pickL = (lang: string) => (b: [string, string]) => (lang === 'el' ? b[1] : b[0]);
 
-export function Hud({ save, title, onHome, onMap, onCodex, onRanks, callsign, online, onAccount, liveAvail, onLive, onSettings }: {
+export function Hud({ save, title, onHome, onMap, onCodex, onRanks, onProfile, onChat, onEducator, educator, callsign, online, onAccount, liveAvail, onLive, onSettings }: {
   save: Save; title?: string; onHome: () => void; onMap: () => void; onCodex: () => void; onRanks: () => void;
+  onProfile: () => void; onChat: () => void; onEducator: () => void; educator: boolean;
   callsign?: string; online: boolean; onAccount: () => void;
   liveAvail: string | null; onLive: () => void; onSettings: () => void;
 }) {
@@ -38,7 +42,10 @@ export function Hud({ save, title, onHome, onMap, onCodex, onRanks, callsign, on
       <nav className="hud-nav">
         <button onClick={onMap}>{t('Missions', 'Αποστολές')}</button>
         <button onClick={onCodex}>{t('Codex', 'Κώδικας')}</button>
-        {online && <button onClick={onRanks}>{t('Leaderboard', 'Κατάταξη')}</button>}
+        <button onClick={onRanks}>{t('Leaderboard', 'Κατάταξη')}</button>
+        <button onClick={onProfile}>{t('Profile', 'Προφίλ')}</button>
+        {online && <button onClick={onChat}>{t('Chat', 'Συνομιλία')}</button>}
+        <button onClick={onEducator} className={educator ? 'edu-on' : ''}>{t('Educator', 'Εκπαιδευτικός')}</button>
       </nav>
       {title && <span className="hud-title">{title}</span>}
       <div className="hud-rank" title={next ? t(`${next.min - xp} XP to ${next.name[0]}`, `${next.min - xp} XP ως ${next.name[1]}`) : ''}>
@@ -102,8 +109,8 @@ export function Title({ save, onPlay, onMap }: { save: Save; onPlay: () => void;
 }
 
 // Mission nodes laid out as a route across the map (percent coordinates).
-// One slot per mission; the last two (blue team) continue the route on the right.
-const NODES: [number, number][] = [[6, 72], [15, 40], [25, 66], [35, 30], [45, 62], [55, 26], [65, 58], [74, 24], [84, 60], [94, 32]];
+// One slot per mission: eight red, two blue, then the evasion mission that joins both sides.
+const NODES: [number, number][] = [[5, 72], [14, 40], [23, 66], [32, 30], [41, 62], [50, 26], [59, 58], [68, 24], [77, 60], [86, 30], [95, 64]];
 
 export function MapScreen({ save, onLaunch }: { save: Save; onLaunch: (m: Mission) => void }) {
   const t = useT();
@@ -196,9 +203,29 @@ export function Codex() {
   );
 }
 
-export function Settings({ save, update, onClose, onReset }: { save: Save; update: (fn: (s: Save) => void) => void; onClose: () => void; onReset: () => void }) {
+export function Settings({ save, update, callsign, onClose, onReset, onImport, onServer }: {
+  save: Save; update: (fn: (s: Save) => void) => void; callsign?: string; onClose: () => void; onReset: () => void;
+  onImport: (s: Save) => void; onServer: () => void;
+}) {
   const t = useT();
   const [confirm, setConfirm] = useState(false);
+  const [server, setServer] = useState(serverUrl);
+  const [ioMsg, setIoMsg] = useState('');
+  const name = callsign || localName() || 'operator';
+  const exportFile = () => {
+    const blob = new Blob([exportRecord({ callsign: name, save, profile: loadProfile() })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `nmaplab-${name.replace(/[^\p{L}\p{N}_.-]/gu, '_')}.json`; a.click(); URL.revokeObjectURL(a.href);
+    setIoMsg(t('Saved. Hand the file to your educator, or keep it as a backup.', 'Αποθηκεύτηκε. Δώστε το αρχείο στον/στην εκπαιδευτικό σας ή κρατήστε το ως αντίγραφο.'));
+  };
+  const importFile = async (f: File | undefined) => {
+    if (!f) return;
+    const r = importRecord(await f.text());
+    if (typeof r === 'string') { setIoMsg(r); return; }
+    onImport({ ...r.save, settings: save.settings });
+    if (r.profile) storeProfile(r.profile);
+    if (!callsign) storeLocalName(r.callsign);
+    setIoMsg(t(`Progress of ${r.callsign} restored: ${r.save.done.length} objectives.`, `Επαναφέρθηκε η πρόοδος του ${r.callsign}: ${r.save.done.length} στόχοι.`));
+  };
   const row = (k: 'sound' | 'shake' | 'effects', label: string) => (
     <label className="set-row"><input type="checkbox" checked={save.settings[k]} onChange={(e) => update((s) => { s.settings[k] = e.target.checked; })} /> {label}</label>
   );
@@ -210,6 +237,19 @@ export function Settings({ save, update, onClose, onReset }: { save: Save; updat
         {row('shake', t('Screen shake', 'Κούνημα οθόνης'))}
         {row('effects', t('Impact effects and lettering', 'Εφέ κρούσης και γράμματα'))}
         <p className="set-note">{t('Effects switch off by themselves when your system asks for reduced motion.', 'Τα εφέ σβήνουν μόνα τους όταν το σύστημά σας ζητά λιγότερη κίνηση.')}</p>
+        <h3>{t('Your progress', 'Η πρόοδός σας')}</h3>
+        <p className="set-note">{t('Progress is saved in this browser. Export it to move to another computer or to hand it in.', 'Η πρόοδος αποθηκεύεται σε αυτόν τον φυλλομετρητή. Εξαγάγετέ τη για να τη μεταφέρετε σε άλλον υπολογιστή ή να την παραδώσετε.')}</p>
+        <div className="set-actions left">
+          <button className="btn" onClick={exportFile}>{t('Export progress', 'Εξαγωγή προόδου')}</button>
+          <label className="btn ghost">{t('Import progress…', 'Εισαγωγή προόδου…')}<input type="file" accept=".json,application/json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        </div>
+        {ioMsg && <div className="pf-msg" role="status">{ioMsg}</div>}
+        <h3>{t('Class server', 'Διακομιστής τάξης')}</h3>
+        <p className="set-note">{t('For accounts, the class leaderboard and chat. Leave empty to play offline. Your educator gives you the address.', 'Για λογαριασμούς, κατάταξη τάξης και συνομιλία. Αφήστε το κενό για παιχνίδι εκτός σύνδεσης. Τη διεύθυνση τη δίνει ο/η εκπαιδευτικός.')}</p>
+        <div className="set-actions left">
+          <input className="set-input" value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://nmaplab.onrender.com" aria-label={t('Class server', 'Διακομιστής τάξης')} />
+          <button className="btn ghost" onClick={() => { setServerUrl(server); onServer(); }}>{t('Connect', 'Σύνδεση')}</button>
+        </div>
         <div className="set-actions">
           {confirm
             ? <button className="btn danger" onClick={() => { onReset(); setConfirm(false); }}>{t('Erase all progress', 'Διαγραφή όλης της προόδου')}</button>

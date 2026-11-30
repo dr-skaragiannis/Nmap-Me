@@ -29,6 +29,14 @@ export interface Opts {
   open: boolean;
   noDns: boolean;
   out: { N?: string; X?: string; G?: string };
+  /** Evasion (book ch. 10). frag: 8-byte fragments per -f (two -f: 16); mtu: --mtu value. */
+  frag: number;
+  mtu?: number;
+  /** -D: decoy addresses in order, 'ME' marks where the real address goes; RND:n is expanded by the traffic model. */
+  decoys: string[];
+  /** -g / --source-port */
+  sourcePort?: number;
+  badsum: boolean;
   errors: string[];
 }
 
@@ -72,7 +80,7 @@ export function parseArgs(argv: string[], privileged: boolean): Opts {
   const o: Opts = {
     argv, privileged, targets: [], techniques: [], discovery: 'default', probes: {}, ports: { kind: 'default' },
     sV: false, O: false, sC: false, A: false, traceroute: false, scripts: [], timing: 3, verbose: 0,
-    reason: false, open: false, noDns: false, out: {}, errors: [],
+    reason: false, open: false, noDns: false, out: {}, frag: 0, decoys: [], badsum: false, errors: [],
   };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i];
@@ -139,6 +147,30 @@ export function parseArgs(argv: string[], privileged: boolean): Opts {
         if (!/^\d+(\.\d+)?(ms|s|m|h)?$/.test(v)) o.errors.push(`${a} needs a number, e.g. ${a} 50`);
         break;
       }
+      // Firewall evasion: only raw-packet scans (root) use them; a connect scan ignores them, as the real nmap does.
+      case '-f': o.frag += 1; break;
+      case '-ff': o.frag += 2; break;
+      case '--mtu': {
+        const n = Number(takeVal());
+        if (!Number.isInteger(n) || n <= 0 || n % 8) o.errors.push('Data payload MTU must be >0 and multiple of 8');
+        else o.mtu = n;
+        break;
+      }
+      case '-D': {
+        const list = takeVal().split(',').filter(Boolean);
+        for (const d of list) {
+          if (!/^(ME|RND(:\d{1,2})?|\d{1,3}(\.\d{1,3}){3})$/i.test(d)) { o.errors.push(`Failed to resolve decoy host "${d}"`); break; }
+        }
+        o.decoys = list.map((d) => (/^me$/i.test(d) ? 'ME' : d.toUpperCase().startsWith('RND') ? d.toUpperCase() : d));
+        break;
+      }
+      case '-g': case '--source-port': {
+        const n = Number(takeVal());
+        if (!Number.isInteger(n) || n < 0 || n > 65535) o.errors.push('-g/--source-port requires a parameter between 0 and 65535');
+        else o.sourcePort = n;
+        break;
+      }
+      case '--badsum': o.badsum = true; break;
       case '--packet-trace': case '--send-ip': case '--send-eth': case '-d': break;
       case '-6': o.errors.push('IPv6 scans (-6) are not simulated in NmapLab. Try it from Kali: sudo nmap -6 scanme.nmap.org'); break;
       default:

@@ -9,8 +9,9 @@ import m07 from './m07-script-engine';
 import m08 from './m08-ghost-protocol';
 import m09 from './m09-blue-shift';
 import m10 from './m10-containment';
+import m11 from './m11-smoke-and-mirrors';
 
-export const MISSIONS: Mission[] = [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10];
+export const MISSIONS: Mission[] = [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11];
 
 export const missionById = (id: string | undefined) => MISSIONS.find((m) => m.id === id);
 

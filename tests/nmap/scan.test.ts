@@ -82,9 +82,9 @@ describe('scope and parsing', () => {
 });
 
 describe('campaign', () => {
-  test('ten missions (eight red, two blue), numbered in order, unique ids', () => {
-    expect(MISSIONS.map((m) => m.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(new Set(MISSIONS.map((m) => m.id)).size).toBe(10);
+  test('eleven missions (eight red, two blue, one evasion), numbered in order, unique ids', () => {
+    expect(MISSIONS.map((m) => m.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(new Set(MISSIONS.map((m) => m.id)).size).toBe(11);
     expect(MISSIONS.filter((m) => m.side === 'blue').map((m) => m.n)).toEqual([9, 10]);
   });
   test('every objective names a command, and every command stays in scope', () => {
@@ -120,5 +120,29 @@ describe('mission map', () => {
     const src = (await import('node:fs')).readFileSync('src/ui/Screens.tsx', 'utf8');
     const slots = (/const NODES[^=]*= \[(.*)\];/.exec(src)![1].match(/\[\d+, \d+\]/g) ?? []).length;
     expect(slots).toBeGreaterThanOrEqual(MISSIONS.length);
+  });
+});
+
+describe('evasion options (book ch. 10), as Nmap 7.99 behaves on Kali', () => {
+  test('--mtu must be a multiple of 8', () => {
+    expect(runLine('sudo nmap --mtu 10 -p 80 scanme.nmap.org').text).toBe('Data payload MTU must be >0 and multiple of 8\nQUITTING!');
+    expect(runLine('sudo nmap --mtu 16 -p 80 scanme.nmap.org').text).toContain('80/tcp open');
+  });
+  test('-f and -g leave the result unchanged', () => {
+    expect(runLine('sudo nmap -f -g 53 -p 22,80 scanme.nmap.org').text).toContain('22/tcp open');
+  });
+  test('--badsum: the real host drops every probe; without root the kernel fixes the sum', () => {
+    expect(runLine('sudo nmap --badsum -p 80 scanme.nmap.org').text).toContain('80/tcp filtered http');
+    expect(runLine('nmap --badsum -p 80 scanme.nmap.org').text).toContain('80/tcp open');
+  });
+  test('-D RND:5,ME: every raw probe leaves from six sources; -g sets the source port', async () => {
+    const { trafficOf, decoyList } = await import('../../src/blue/traffic');
+    expect(decoyList(['RND:5', 'ME'], 'x')).toHaveLength(6);
+    const pk = trafficOf(runLine('sudo nmap -Pn -D RND:5,ME -g 53 -p 22 10.10.10.10'));
+    const syn = pk.filter((p) => p.dir === 'out' && p.flags === 'S' && p.dport === 22);
+    expect(new Set(syn.map((p) => p.src)).size).toBe(6);
+    expect(syn.every((p) => p.sport === 53)).toBe(true);
+    // Replies go only to the real address.
+    expect(new Set(pk.filter((p) => p.dir === 'in').map((p) => p.dst))).toEqual(new Set(['10.10.99.5']));
   });
 });

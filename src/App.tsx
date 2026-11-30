@@ -8,8 +8,12 @@ import { Codex, Hud, MapScreen, Settings, Title } from './ui/Screens';
 import * as fx from './ui/fx';
 import { apiAvailable, fetchMe, pushSave, signOut, storedSession, type Session } from './game/cloud';
 import { Leaderboard, SignIn } from './ui/Online';
+import { MyProfile, Operators, PlayerProfile } from './ui/Profile';
+import { Chat } from './ui/Chat';
+import { Educator } from './ui/Educator';
 
-type Route = { page: 'title' } | { page: 'map' } | { page: 'codex' } | { page: 'ranks' } | { page: 'op'; id: string };
+type Route = { page: 'title' } | { page: 'map' } | { page: 'codex' } | { page: 'ranks' } | { page: 'op'; id: string }
+  | { page: 'profile'; who?: string } | { page: 'operators' } | { page: 'chat' } | { page: 'educator' };
 
 /** "#/", "#/map", "#/codex", "#/op/<missionId>" */
 function parse(hash: string): Route {
@@ -18,6 +22,10 @@ function parse(hash: string): Route {
   if (page === 'codex') return { page: 'codex' };
   if (page === 'ranks') return { page: 'ranks' };
   if (page === 'op' && id) return { page: 'op', id: decodeURIComponent(id) };
+  if (page === 'profile') return { page: 'profile', who: id ? decodeURIComponent(id) : undefined };
+  if (page === 'operators') return { page: 'operators' };
+  if (page === 'chat') return { page: 'chat' };
+  if (page === 'educator') return { page: 'educator' };
   return { page: 'title' };
 }
 const go = (h: string) => { location.hash = h; };
@@ -96,6 +104,10 @@ export default function App() {
         onMap={() => go('#/map')}
         onCodex={() => go('#/codex')}
         onRanks={() => go('#/ranks')}
+        onProfile={() => go('#/profile')}
+        onChat={() => go('#/chat')}
+        onEducator={() => go('#/educator')}
+        educator={session?.role === 'educator'}
         callsign={session?.callsign}
         online={online}
         onAccount={() => {
@@ -110,7 +122,13 @@ export default function App() {
         {route.page === 'title' && <Title save={save} onPlay={play} onMap={() => go('#/map')} />}
         {route.page === 'map' && <MapScreen save={save} onLaunch={(m) => go(`#/op/${m.id}`)} />}
         {route.page === 'codex' && <Codex />}
-        {route.page === 'ranks' && <Leaderboard me={session?.callsign} online={online} />}
+        {route.page === 'ranks' && <Leaderboard me={session?.callsign} online={online} save={save} onProfile={(c) => go(`#/profile/${encodeURIComponent(c)}`)} />}
+        {route.page === 'profile' && (route.who && route.who !== session?.callsign && online
+          ? <PlayerProfile key={route.who} callsign={route.who} onBack={() => go('#/operators')} />
+          : <MyProfile save={save} session={session} online={online} onOperators={() => go('#/operators')} />)}
+        {route.page === 'operators' && <Operators me={session?.callsign} onOpen={(c) => go(`#/profile/${encodeURIComponent(c)}`)} />}
+        {route.page === 'chat' && <Chat session={session} online={online} onSignIn={() => setAskSignIn(true)} onProfile={(c) => go(`#/profile/${encodeURIComponent(c)}`)} />}
+        {route.page === 'educator' && <Educator key={`${session?.callsign}:${online}`} session={session} online={online} onSignIn={() => setAskSignIn(true)} />}
         {route.page === 'op' && (mission && allowed
           // key: a fresh screen per mission and language, so the terminal greeting matches.
           ? <MissionScreen key={`${mission.id}:${lang}`} mission={mission} save={save} update={update} live={!!liveAvail && save.settings.live} onMap={() => go('#/map')} onNext={(m) => go(`#/op/${m.id}`)} />
@@ -129,7 +147,9 @@ export default function App() {
           onOffline={() => { setAskSignIn(false); try { localStorage.setItem('nmaplab:offline', '1'); } catch { /* ignore */ } }}
         />
       )}
-      {settings && <Settings save={save} update={update} onClose={() => setSettings(false)} onReset={() => { const f = fresh(); persist(f); setSave(f); setSettings(false); go('#/'); }} />}
+      {settings && <Settings save={save} update={update} callsign={session?.callsign} onClose={() => setSettings(false)} onReset={() => { const f = fresh(); persist(f); setSave(f); setSettings(false); go('#/'); }}
+        onImport={(s) => { persist(s); setSave(s); if (sessionRef.current) pushSave(sessionRef.current, s); }}
+        onServer={() => location.reload()} />}
     </div>
   );
 }

@@ -255,12 +255,29 @@ function sfEscape(s: string) {
   return s.replace(/[ .\\]/g, (c) => (c === ' ' ? '\\x20' : '\\' + c));
 }
 
+/**
+ * --badsum: TCP and UDP probes carry a wrong checksum, so every real IP stack drops them and no port answers
+ * (ICMP pings are unaffected, so discovery still works). Any reply would come from a middlebox that does not check.
+ * Raw packets only: a connect scan (no root) goes through the kernel, which computes the checksum itself.
+ */
+function badsum(o: Opts, h: Host | undefined): Host | undefined {
+  if (!h || !o.badsum || !o.privileged) return h;
+  return {
+    ...h,
+    tcpDefault: { ...h.tcpDefault, fw: 'drop' },
+    udpDefault: { ...h.udpDefault, fw: 'drop' },
+    services: h.services.map((s) => ({ ...s, fw: 'drop' as const })),
+  };
+}
+
 /** Run one nmap command line (the part after `nmap`). */
 /** `defense`: the range's firewall blocks (incident response); blocked sources get no replies from 10.10.10.0/24. */
 export function runNmap(argv: string[], privileged: boolean, now = new Date(), defense?: Defense): ScanResult {
   const o = parseArgs(argv, privileged);
   if (o.errors.length) {
     const e = o.errors[0];
+    if (e.startsWith('Data payload MTU')) return fail(`${e}
+QUITTING!`, o);
     return fail(e.startsWith('WARNING') ? `Starting Nmap ${NMAP_VERSION} ( https://nmap.org ) at ${fmtStart(now)}\n${e}\nNmap done: 0 IP addresses (0 hosts up) scanned in 0.03 seconds` : `nmap: ${e}\nSee the output of nmap -h for a summary of options.`, o);
   }
   const tcpTechs = o.techniques.filter((t) => t !== 'sU');
@@ -275,7 +292,7 @@ export function runNmap(argv: string[], privileged: boolean, now = new Date(), d
   for (const t of o.targets) {
     const r = expandTarget(t);
     if (typeof r === 'string') return fail(r === OUT_OF_SCOPE ? r : `Starting Nmap ${NMAP_VERSION} ( https://nmap.org ) at ${fmtStart(now)}\n${r}\nWARNING: No targets were specified, so 0 hosts scanned.\nNmap done: 0 IP addresses (0 hosts up) scanned in 0.04 seconds`, o);
-    targets.push(...r.map((tg) => ({ ...tg, model: defended(tg.ip, tg.model, ATTACKER.ip, defense) })));
+    targets.push(...r.map((tg) => ({ ...tg, model: badsum(o, defended(tg.ip, tg.model, ATTACKER.ip, defense)) })));
   }
 
   const out: string[] = [];

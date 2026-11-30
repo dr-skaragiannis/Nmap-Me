@@ -51,6 +51,13 @@ const m: Mission = {
         ],
       },
     },
+    {
+      title: ['If your own scan disagrees', 'Αν η δική σας σάρωση διαφωνεί'],
+      body: [
+        'The lab terminal shows scanme as documented: four open ports. From Kali in a **VirtualBox NAT** VM, a school network or behind a proxy you may see more (53, 443, 8080...). That is not scanme: a device close to you answers for it.\n\nQuick check: `sudo nmap --reason -p 22,80 scanme.nmap.org`. A real reply from California arrives with a ttl in the 40s or 50s after about 150 ms. **ttl 255** and a few milliseconds mean a middlebox. Operation 11 teaches you to prove it. Flags never ask what *your* network showed.',
+        'Το τερματικό του εργαστηρίου δείχνει τον scanme όπως είναι τεκμηριωμένος: τέσσερις ανοιχτές θύρες. Από Kali σε VM με **NAT του VirtualBox**, από σχολικό δίκτυο ή πίσω από proxy μπορεί να δείτε περισσότερες (53, 443, 8080...). Αυτό δεν είναι ο scanme: μια συσκευή κοντά σας απαντά για λογαριασμό του.\n\nΓρήγορος έλεγχος: `sudo nmap --reason -p 22,80 scanme.nmap.org`. Μια πραγματική απάντηση από την Καλιφόρνια φτάνει με ttl γύρω στο 40-50 μετά από περίπου 150 ms. **ttl 255** και λίγα χιλιοστά του δευτερολέπτου σημαίνουν διαμεσολαβητή. Η επιχείρηση 11 σας μαθαίνει να το αποδεικνύετε. Οι σημαίες δεν ρωτούν ποτέ τι έδειξε το *δικό σας* δίκτυο.',
+      ],
+    },
   ],
   objectives: [
     {

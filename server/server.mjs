@@ -6,11 +6,17 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { openStore } from './store.mjs';
+import { cleanChat, sanitizeProfile } from './profile.mjs';
 
 const scrypt = promisify(scryptCb);
 const PORT = Number(process.env.PORT) || 8080;
 const DIST = resolve(process.env.DIST_DIR || 'dist');
 const MAX_BODY = 96 * 1024;
+// Educators unlock their dashboard with this code (Settings → educator). Unset: nobody can become an educator.
+const EDUCATOR_CODE = process.env.EDUCATOR_CODE || '';
+// The static edition on GitHub Pages calls this API from another origin. Bearer tokens, no cookies,
+// so allowing any origin exposes nothing extra; set ALLOW_ORIGIN to a list to narrow it.
+const ALLOW_ORIGIN = (process.env.ALLOW_ORIGIN || '*').split(',').map((x) => x.trim()).filter(Boolean);
 
 const store = await openStore();
 
@@ -68,9 +74,16 @@ const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
 };
 
+function cors(req) {
+  const origin = String(req.headers.origin || '');
+  if (!origin) return {};
+  const ok = ALLOW_ORIGIN.includes('*') || ALLOW_ORIGIN.includes(origin);
+  return ok ? { 'Access-Control-Allow-Origin': ALLOW_ORIGIN.includes('*') ? '*' : origin, 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Max-Age': '600', Vary: 'Origin' } : {};
+}
+
 function send(res, status, body, headers = {}) {
   const json = typeof body !== 'string' && !Buffer.isBuffer(body);
-  res.writeHead(status, { ...SECURITY, ...(json ? { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } : {}), ...headers });
+  res.writeHead(status, { ...SECURITY, ...(res.cors ?? {}), ...(json ? { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } : {}), ...headers });
   res.end(json ? JSON.stringify(body) : body);
 }
 
@@ -109,17 +122,17 @@ async function api(req, res, path) {
     if (path === '/api/register') {
       const p = await store.createPlayer(callsign, await hashPin(pin));
       if (!p) return send(res, 409, { error: 'That callsign is taken.' });
-      return send(res, 201, { token: await newSession(p), callsign: p.callsign, save: null });
+      return send(res, 201, { token: await newSession(p), callsign: p.callsign, role: p.role, save: null });
     }
     const p = await store.findPlayer(callsign);
     if (!p || !(await checkPin(pin, p.pin_hash))) return send(res, 401, { error: 'Wrong callsign or PIN.' });
-    return send(res, 200, { token: await newSession(p), callsign: p.callsign, save: await store.getSave(p.id) });
+    return send(res, 200, { token: await newSession(p), callsign: p.callsign, role: p.role, save: await store.getSave(p.id) });
   }
 
   if (path === '/api/me' && req.method === 'GET') {
     const p = await auth(req);
     if (!p) return send(res, 401, { error: 'Sign in again.' });
-    return send(res, 200, { callsign: p.callsign, save: await store.getSave(p.id) });
+    return send(res, 200, { callsign: p.callsign, role: p.role, save: await store.getSave(p.id) });
   }
 
   if (path === '/api/save' && req.method === 'PUT') {
@@ -135,6 +148,62 @@ async function api(req, res, path) {
   }
 
   if (path === '/api/leaderboard' && req.method === 'GET') return send(res, 200, { players: await store.leaderboard(100) });
+
+  // ----- profiles -----
+  if (path === '/api/profile' && req.method === 'PUT') {
+    if (limited(ip, 'profile', 30, 60_000)) return send(res, 429, { error: 'Slow down.' });
+    const p = await auth(req);
+    if (!p) return send(res, 401, { error: 'Sign in again.' });
+    const profile = sanitizeProfile((await readJson(req)).profile);
+    await store.setProfile(p.id, profile);
+    return send(res, 200, { profile });
+  }
+  if (path === '/api/players' && req.method === 'GET') return send(res, 200, { players: await store.players(200) });
+  const one = /^\/api\/players\/([^/]{1,60})$/.exec(path);
+  if (one && req.method === 'GET') {
+    let name;
+    try { name = decodeURIComponent(one[1]); } catch { return send(res, 400, { error: 'bad name' }); }
+    const card = CALLSIGN.test(name) ? await store.player(name) : null;
+    return card ? send(res, 200, card) : send(res, 404, { error: 'No such operator.' });
+  }
+
+  // ----- chat: one room for the class, polled every few seconds -----
+  if (path === '/api/chat' && req.method === 'GET') {
+    const after = Math.max(0, Math.floor(Number(new URL(req.url, 'http://x').searchParams.get('after')) || 0));
+    return send(res, 200, { messages: await store.chatList(after, 100) });
+  }
+  if (path === '/api/chat' && req.method === 'POST') {
+    const p = await auth(req);
+    if (!p) return send(res, 401, { error: 'Sign in to chat.' });
+    if (limited(`${ip}:${p.id}`, 'chat', 12, 30_000)) return send(res, 429, { error: 'Too many messages. Wait a few seconds.' });
+    const text = cleanChat((await readJson(req)).text);
+    if (!text) return send(res, 400, { error: 'Empty message.' });
+    return send(res, 201, { message: await store.chatAdd(p.id, text) });
+  }
+  const del = /^\/api\/chat\/(\d{1,10})$/.exec(path);
+  if (del && req.method === 'DELETE') {
+    const p = await auth(req);
+    if (!p || p.role !== 'educator') return send(res, 403, { error: 'Educators only.' });
+    await store.chatDelete(Number(del[1]));
+    return send(res, 200, { ok: true });
+  }
+
+  // ----- educators -----
+  if (path === '/api/educator/claim' && req.method === 'POST') {
+    if (limited(ip, 'claim', 5, 60_000)) return send(res, 429, { error: 'Too many attempts. Wait a minute.' });
+    const p = await auth(req);
+    if (!p) return send(res, 401, { error: 'Sign in again.' });
+    const { code } = await readJson(req);
+    const a = Buffer.from(String(code ?? '')), b = Buffer.from(EDUCATOR_CODE);
+    if (!EDUCATOR_CODE || a.length !== b.length || !timingSafeEqual(a, b)) return send(res, 403, { error: 'Wrong educator code.' });
+    await store.setRole(p.id, 'educator');
+    return send(res, 200, { role: 'educator' });
+  }
+  if (path === '/api/educator/class' && req.method === 'GET') {
+    const p = await auth(req);
+    if (!p || p.role !== 'educator') return send(res, 403, { error: 'Educators only.' });
+    return send(res, 200, { players: await store.classRecords() });
+  }
   if (path === '/api/scoreboard' && req.method === 'GET') return send(res, 200, await store.scoreboard());
 
   return send(res, 404, { error: 'not found' });
@@ -166,7 +235,11 @@ async function file(res, path) {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://x');
-    if (url.pathname.startsWith('/api/')) return await api(req, res, url.pathname);
+    if (url.pathname.startsWith('/api/')) {
+      res.cors = cors(req);
+      if (req.method === 'OPTIONS') return send(res, 204, '');
+      return await api(req, res, url.pathname);
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', { 'Content-Type': 'text/plain' });
     return await file(res, url.pathname);
   } catch (e) {
@@ -174,4 +247,4 @@ createServer(async (req, res) => {
     if (status === 500) console.error(e);
     if (!res.headersSent) send(res, status, { error: status === 500 ? 'server error' : e.message });
   }
-}).listen(PORT, () => console.log(`NmapLab on :${PORT} (store: ${store.kind}, static: ${DIST})`));
+}).listen(PORT, () => console.log(`NmapLab on :${PORT} (store: ${store.kind}, static: ${DIST}, educator code: ${EDUCATOR_CODE ? 'set' : 'not set'})`));

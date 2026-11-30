@@ -62,7 +62,8 @@ export function trafficOf(scan: ScanResult): Packet[] {
   if (!scan.ok || !o || o.discovery === 'sL') return [];
   const hosts = scan.hosts.filter((h) => inRange(h.ip));
   if (!hosts.length) return [];
-  const base = 33000 + (hash(o.argv.join(' ')) % 20000);
+  // -g 53: raw probes leave from the chosen source port (a connect scan lets the kernel pick).
+  const base = o.sourcePort !== undefined && o.privileged ? o.sourcePort : 33000 + (hash(o.argv.join(' ')) % 20000);
   let eph = 40000 + (hash(o.argv.join('|')) % 9000);
   const techs: Technique[] = o.techniques.length ? [...new Set(o.techniques)] : [o.privileged ? 'sS' : 'sT'];
   const disc: Probe[] = [], ports: Probe[] = [], late: Probe[] = [];
@@ -199,11 +200,47 @@ export function trafficOf(scan: ScanResult): Packet[] {
   const T = Math.max(scan.seconds, 0.2);
   const place = (list: Probe[], from: number, to: number) => list.flatMap((p, i) => p.build(T * (from + ((to - from) * i) / Math.max(1, list.length))));
   const onlyDisc = o.discovery === 'sn';
-  const packets = [
+  const packets: Packet[] = [
     ...place(disc, 0, onlyDisc ? 0.95 : 0.08),
     ...place(ports, 0.1, late.length ? 0.8 : 0.97),
     ...place(late, 0.82, 0.97),
   ];
-  packets.sort((a, b) => a.t - b.t);
-  return packets.slice(0, MAX_PACKETS).map((p) => ({ ...p, t: Math.round(p.t * 1e6) / 1e6 }));
+  const all = o.decoys.length && o.privileged ? withDecoys(packets, o.decoys, o.argv.join(' ')) : packets;
+  all.sort((a, b) => a.t - b.t);
+  return all.slice(0, MAX_PACKETS).map((p) => ({ ...p, t: Math.round(p.t * 1e6) / 1e6 }));
+}
+
+/**
+ * -D: every raw probe is sent once from each decoy and once from the real address, in the order given
+ * ('ME' marks the real one; without ME it goes last). RND:n stands for n random public addresses.
+ * Only probes sent from our address are copied: replies go to whoever the packet claims to be from,
+ * so the sensor sees answers only for the real source. Full connections (-sV, scripts) are never decoyed.
+ */
+export function decoyList(decoys: string[], seed: string): string[] {
+  const out: string[] = [];
+  let n = 0;
+  for (const d of decoys) {
+    const rnd = /^RND(?::(\d+))?$/.exec(d);
+    if (!rnd) { out.push(d === 'ME' ? ME : d); continue; }
+    for (let i = 0; i < Number(rnd[1] ?? 1); i++) {
+      const h = hash(`${seed}:${n++}`);
+      // Public-looking unicast: first octet 11..223, never 10/127/172/192.
+      let a = 11 + (h % 213); if ([127, 172, 192].includes(a)) a += 1;
+      out.push(`${a}.${(h >>> 8) & 255}.${(h >>> 16) & 255}.${1 + ((h >>> 24) % 254)}`);
+    }
+  }
+  if (!out.includes(ME)) out.push(ME);
+  return out;
+}
+
+function withDecoys(packets: Packet[], decoys: string[], seed: string): Packet[] {
+  const srcs = decoyList(decoys, seed);
+  const out: Packet[] = [];
+  for (const p of packets) {
+    const raw = p.dir === 'out' && p.src === ME && !(p.proto === 'TCP' && p.payload);
+    if (!raw) { out.push(p); continue; }
+    // A few microseconds apart, like nmap's --packet-trace shows.
+    srcs.forEach((src, i) => out.push({ ...p, src, t: p.t + i * 0.00001 }));
+  }
+  return out.slice(0, MAX_PACKETS);
 }

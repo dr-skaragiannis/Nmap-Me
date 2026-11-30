@@ -167,3 +167,14 @@ export function rumble(el: Element) {
   f.sfx('gogo', x, y, { size: 90, rot: 0.08 });
   shake(0.3);
 }
+
+/** A short stamped word (English or Greek lettering) over an element: profile saved, message sent. */
+export function stamp(el: Element, en: string, el_: string) {
+  sound.badge();
+  const f = on() as (ReturnType<typeof on> & { word?: (text: string, x: number, y: number, o?: { size?: number; rot?: number }) => void }) | undefined;
+  if (!f) return;
+  const { x, y } = centre(el);
+  f.kira(x - 40, y - 6, { r: 10 });
+  f.ticks?.(x, y, { n: 5, r: 26 });
+  f.word?.(document.documentElement.lang === 'el' ? el_ : en, x + 30, y - 50, { size: 110, rot: -0.1 });
+}

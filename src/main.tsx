@@ -11,6 +11,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '@fontsource/jetbrains-mono/greek-400.css';
 import './styles/game.css';
+import './styles/community.css';
 
 // Set before the first paint so the page never flashes the other theme.
 applyTheme(loadTheme());

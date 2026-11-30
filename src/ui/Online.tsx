@@ -1,6 +1,9 @@
 // Sign-in overlay and the shared leaderboard / CTF scoreboard.
 import { useEffect, useState, type FormEvent } from 'react';
-import { enter, fetchLeaderboard, fetchScoreboard, type LeaderRow, type Scoreboard, type Session } from '../game/cloud';
+import { enter, fetchLeaderboard, fetchPlayers, fetchScoreboard, type LeaderRow, type Scoreboard, type Session } from '../game/cloud';
+import { playerStats, sanitizeSave, type PlayerRecord } from '../game/analytics';
+import { blankProfile, loadProfile, localName, sanitizeProfile, type Profile } from '../game/profile';
+import { Avatar } from './Avatar';
 import { MISSIONS } from '../game/missions';
 import { rankOf, type Save } from '../game/progress';
 import { useLang, useT } from '../app/i18n';
@@ -52,16 +55,52 @@ const ago = (iso: string, lang: string) => {
   return rtf.format(-Math.round(s / 86400), 'day');
 };
 
-export function Leaderboard({ me, online }: { me?: string; online: boolean }) {
+/** Offline: you and the progress files imported in the educator view, on this device. */
+function DeviceBoard({ save, onProfile }: { save: Save; onProfile: (c: string) => void }) {
+  const t = useT();
+  const { lang } = useLang();
+  const pick = (b: [string, string]) => (lang === 'el' ? b[1] : b[0]);
+  const me = localName() || t('you', 'εσείς');
+  let roster: PlayerRecord[] = [];
+  try { roster = (JSON.parse(localStorage.getItem('nmaplab:roster') || '[]') as PlayerRecord[]).map((r) => ({ ...r, save: sanitizeSave(r.save) })); } catch { /* none */ }
+  const rows = [{ callsign: me, save, profile: loadProfile(), you: true }, ...roster.filter((r) => r.callsign !== me).map((r) => ({ ...r, you: false }))]
+    .map((r) => ({ ...r, st: playerStats(r) })).sort((a, b) => b.st.xp - a.st.xp);
+  return (
+    <div className="ranks">
+      <h1>{t('Leaderboard', 'Κατάταξη')}</h1>
+      <p className="codex-sub">{t('On this device: your run and any progress files imported in the educator view. Connect a class server (Settings) for a live class leaderboard.', 'Σε αυτή τη συσκευή: η δική σας πρόοδος και όσα αρχεία προόδου εισήχθησαν στην προβολή εκπαιδευτικού. Συνδέστε διακομιστή τάξης (Ρυθμίσεις) για ζωντανή κατάταξη.')}</p>
+      <table className="lb">
+        <thead><tr><th>#</th><th>{t('Callsign', 'Ψευδώνυμο')}</th><th>XP</th><th>{t('Rank', 'Βαθμός')}</th><th>{t('Flags', 'Σημαίες')}</th><th>{t('Badges', 'Σήματα')}</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const p = (r.profile as Profile | undefined) ?? blankProfile();
+            return (
+              <tr key={r.callsign} className={r.you ? 'me' : ''} onClick={() => r.you && onProfile(r.callsign)}>
+                <td>{i + 1}</td><td className="lb-op"><Avatar theme={p.avatar.theme} variant={p.avatar.variant} seed={r.callsign} size={28} /> {r.callsign}</td>
+                <td>{r.st.xp}</td><td>{pick(rankOf(r.st.xp).rank.name)}</td><td>{r.st.solved}</td><td>{r.st.badges}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Leaderboard({ me, online, save, onProfile }: { me?: string; online: boolean; save: Save; onProfile: (callsign: string) => void }) {
   const t = useT();
   const { lang } = useLang();
   const pick = (b: [string, string]) => (lang === 'el' ? b[1] : b[0]);
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   const [board, setBoard] = useState<Scoreboard | null>(null);
   const [err, setErr] = useState('');
+  const [avatars, setAvatars] = useState<Record<string, Profile['avatar']>>({});
   useEffect(() => {
     if (!online) return;
-    const load = () => Promise.all([fetchLeaderboard(), fetchScoreboard()]).then(([r, b]) => { setRows(r); setBoard(b); setErr(''); }, (e: Error) => setErr(e.message));
+    const load = () => Promise.all([fetchLeaderboard(), fetchScoreboard(), fetchPlayers().catch(() => [])]).then(([r, b, ps]) => {
+      setRows(r); setBoard(b); setErr('');
+      setAvatars(Object.fromEntries(ps.map((p) => [p.callsign, sanitizeProfile(p.profile ?? {}).avatar])));
+    }, (e: Error) => setErr(e.message));
     load();
     const id = setInterval(load, 15000); // the room watches it update
     return () => clearInterval(id);
@@ -72,10 +111,8 @@ export function Leaderboard({ me, online }: { me?: string; online: boolean }) {
     const o = m?.objectives.find((x) => x.id === oid);
     return m && o ? `${String(m.n).padStart(2, '0')} · ${pick(o.title)}` : key;
   };
-  if (!online) return (
-    <div className="ranks"><h1>{t('Leaderboard', 'Κατάταξη')}</h1>
-      <p className="codex-sub">{t('The leaderboard needs the online version (the game served by its server, e.g. on Render).', 'Η κατάταξη χρειάζεται την online έκδοση (το παιχνίδι μέσω του διακομιστή του, π.χ. στο Render).')}</p></div>
-  );
+  if (!online) return <DeviceBoard save={save} onProfile={onProfile} />;
+  const av = (c: string) => avatars[c] ?? blankProfile().avatar;
   const top = rows?.slice(0, 3) ?? [];
   return (
     <div className="ranks">
@@ -85,6 +122,7 @@ export function Leaderboard({ me, online }: { me?: string; online: boolean }) {
         {[1, 0, 2].map((i) => top[i] && (
           <div key={i} className={`pod p${i + 1}${top[i].callsign === me ? ' me' : ''}`}>
             <span className="pod-place">{i + 1}</span>
+            <Avatar theme={av(top[i].callsign).theme} variant={av(top[i].callsign).variant} seed={top[i].callsign} size={i === 0 ? 76 : 60} />
             <b>{top[i].callsign}</b>
             <span className="pod-xp">{top[i].xp} XP</span>
             <span className="pod-rank">{pick(rankOf(top[i].xp).rank.name)}</span>
@@ -99,8 +137,8 @@ export function Leaderboard({ me, online }: { me?: string; online: boolean }) {
             <thead><tr><th>#</th><th>{t('Callsign', 'Ψευδώνυμο')}</th><th>XP</th><th>{t('Flags', 'Σημαίες')}</th><th>{t('Badges', 'Σήματα')}</th><th>{t('Active', 'Ενεργός')}</th></tr></thead>
             <tbody>
               {(rows ?? []).map((r, i) => (
-                <tr key={r.callsign} className={r.callsign === me ? 'me' : ''}>
-                  <td>{i + 1}</td><td>{r.callsign}</td><td>{r.xp}</td><td>{r.solved}</td><td>{r.badges}</td><td>{ago(r.updated_at, lang)}</td>
+                <tr key={r.callsign} className={r.callsign === me ? 'me' : ''} onClick={() => onProfile(r.callsign)}>
+                  <td>{i + 1}</td><td className="lb-op"><Avatar theme={av(r.callsign).theme} variant={av(r.callsign).variant} seed={r.callsign} size={28} /> {r.callsign}</td><td>{r.xp}</td><td>{r.solved}</td><td>{r.badges}</td><td>{ago(r.updated_at, lang)}</td>
                 </tr>
               ))}
               {rows && !rows.length && <tr><td colSpan={6}>{t('No operators yet. Be the first.', 'Κανένας χειριστής ακόμη. Γίνετε ο πρώτος.')}</td></tr>}

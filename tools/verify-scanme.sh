@@ -67,5 +67,19 @@ chk ghost-protocol:grepable -oG 'grep -qE "\-oN/-oX/-oS/-oG" <<<"$HELP"'
 chk ghost-protocol:default-timing -T3 'grep -qiE "Normal mode is the default" <<<"$MAN"'
 chk ghost-protocol:max-rate "--max-rate 50" 'grep -qF -- "--max-rate" <<<"$HELP" && nmap --max-rate 50 -p 4444 127.0.0.1 | grep -q "1 host up"'
 
+echo "=== 11 Smoke and mirrors"
+MTU=$(nmap --mtu 10 -p 4444 127.0.0.1 2>&1)
+DECOY=$(nmap -n -D RND:5,ME -p 4444 --packet-trace 127.0.0.1 2>&1 | grep "^SENT.*> 127\.0\.0\.1:4444 S " | awk '{print $4}' | cut -d: -f1 | sort -u | wc -l)
+BADSUM=$(nmap -n --badsum -p 4444 127.0.0.1 2>&1)
+FRAG=$(nmap -n -f -p 4444 --packet-trace 127.0.0.1 2>&1)
+note smoke-and-mirrors:nat-hops 0 "arithmetic: 255 - 255"
+note smoke-and-mirrors:who-answered middlebox "concept (book ch. 2, Q5)"
+chk smoke-and-mirrors:lwip lwIP 'grep -q "lwIP" $D/nmap-os-db && grep -qi "virtualbox.*nat\|lwip.*nat" $D/nmap-os-db'
+note smoke-and-mirrors:documented 22,80,9929,31337 "book ch. 1 (Appendix B); the lab terminal models it"
+chk smoke-and-mirrors:fragment "-f" 'grep -q "4444/tcp open" <<<"$FRAG"'
+chk smoke-and-mirrors:mtu 8 'grep -q "multiple of 8" <<<"$MTU"'
+chk smoke-and-mirrors:decoys 6 '[ "$DECOY" = 6 ]'
+chk smoke-and-mirrors:badsum filtered 'grep -qE "^4444/tcp +filtered" <<<"$BADSUM"'
+
 pkill -f "http.server 4444" 2>/dev/null
 echo; echo "PASS $pass   FAIL $fail   (NOTE lines are concepts, not checkable with a command)"
