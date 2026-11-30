@@ -5,15 +5,6 @@ import { award, type Save } from '../game/progress';
 import { useLang, useT } from '../app/i18n';
 import { Rich, renderInline } from '../app/rich';
 
-const KIND: Record<'recall' | 'predict' | 'lab', [string, string]> = {
-  recall: ['Recall', 'Ανάκληση'], predict: ['Predict', 'Πρόβλεψη'], lab: ['Lab', 'Εργαστήριο'],
-};
-const KIND_HELP: Record<'recall' | 'predict' | 'lab', [string, string]> = {
-  recall: ['A fact from the briefing or the book.', 'Στοιχείο από την ενημέρωση ή το βιβλίο.'],
-  predict: ['Reason it out from how the probes work.', 'Συμπεράνετέ το από το πώς δουλεύουν τα πακέτα.'],
-  lab: ['Read it from the lab terminal output.', 'Διαβάστε το από την έξοδο του τερματικού του εργαστηρίου.'],
-};
-
 /** The CTF board: every objective of the mission with its points. */
 export function Objectives({ mission, save, onFlag, onHint, onReveal }: {
   mission: Mission;
@@ -68,7 +59,6 @@ function Card({ o, mission, save, active, onFlag, onHint, onReveal }: {
       <header onClick={done ? () => setOpen(!open) : undefined}>
         <span className={`obj-kind ${o.flag ? 'flag' : 'run'}`}>{o.flag ? '⚑' : '›_'}</span>
         <b>{pick(o.title)}</b>
-        {o.flag?.kind && <span className={`obj-chip ${o.flag.kind}`} title={pick(KIND_HELP[o.flag.kind])}>{pick(KIND[o.flag.kind])}</span>}
         <span className="obj-xp">{done ? '✓ ' : ''}{worth} XP</span>
       </header>
       {(!done || open) && <div className="obj-task">{renderInline(pick(o.task))}</div>}

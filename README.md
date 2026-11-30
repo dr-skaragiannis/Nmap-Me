@@ -10,8 +10,8 @@ Windows, a hidden service).
 Ένα παιχνιδοποιημένο, δίγλωσσο εργαστήριο αναγνώρισης δικτύων με το Nmap: οκτώ επιχειρήσεις,
 πραγματικές εντολές `nmap`, ζωντανό ραντάρ και σημαίες (flags) μέσα στην έξοδο των σαρώσεων.
 
-**Play:** https://dr-skaragiannis.github.io/Nmap-Me/ (static edition, offline saves) ·
-online edition with accounts and a class leaderboard: deploy to Render (below).
+**Play:** https://dr-skaragiannis.github.io/Nmap-Me/ (the same game as a static site; progress is
+saved in the browser).
 
 ## Operations
 Red team: 1. First contact · 2. Ports and their states · 3. Host discovery · 4. Scan techniques ·
@@ -26,16 +26,16 @@ the book), **prediction** (reasoned from how the probes work) and **lab** (read 
 terminal, which prints the same for everyone).
 
 Run-objectives are checked from the result of the command; flags are typed by the student. XP and
-seven ranks, ten badges, hints (−25 % XP) and worked solutions (−60 % XP), a mission map, a codex,
-and online a leaderboard with first bloods and a live feed. Two colour themes: Night and Framework
+seven ranks, ten badges, hints (−25 % XP) and worked solutions (−60 % XP), a mission map and a
+codex. Two colour themes: Night and Framework
 (after frame.work; values approximate).
 
 ## Blue team
 Every scan of the training range also produces the packets on the wire (`src/blue/traffic.ts`).
 A Suricata rule engine with real syntax (`src/blue/suricata.ts`: flags, content/nocase,
 http.user_agent, itype/icode, detection_filter, threshold, flow...) turns them into eve.json and
-fast.log alerts in Suricata's own formats. The SOC console shows the wire, the rule editor
-(`suricata -T` validation) and the logs. Containment with `iptables` changes the simulated network,
+fast.log alerts in Suricata's own formats, read from the terminal (`cat`, `tail`, `grep`, `jq`,
+`tcpdump -r`); rules are written to `local.rules` and checked with `suricata -T`. Containment with `iptables` changes the simulated network,
 so the next scan shows everything filtered.
 
 The reference rules (`tools/reference.rules`) were checked with Suricata 7 on Kali against real Nmap
@@ -61,9 +61,9 @@ Students scan only scanme.nmap.org and the simulated range; the app refuses anyt
 ## Deploy on Render
 `render.yaml` is a Blueprint: Render → New → Blueprint → this repository. It creates the web
 service (`npm ci && npm run build`, `npm start`) and a Postgres database (`DATABASE_URL`).
-`server/server.mjs` serves the game and the API (callsign + PIN accounts with scrypt, saves,
-leaderboard, scoreboard). Without `DATABASE_URL` it stores players in `.data/nmaplab.json`
-(set `DATA_DIR` to a persistent disk to keep them across deploys).
+`server/server.mjs` serves the game. It also has a player API (callsign + PIN accounts with scrypt,
+saves, leaderboard, scoreboard) that the game does not use yet; without `DATABASE_URL` it stores
+players in `.data/nmaplab.json`.
 
 ## Development
 ```bash
