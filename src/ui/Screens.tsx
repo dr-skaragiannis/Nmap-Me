@@ -88,8 +88,8 @@ export function Title({ save, onPlay, onMap }: { save: Save; onPlay: () => void;
         <div className="wordmark" aria-label="NmapLab"><span>NMAP</span><span className="wm-lab">LAB</span></div>
         <p className="title-tag">{t('Network reconnaissance, one probe at a time.', 'Αναγνώριση δικτύων, ένα πακέτο τη φορά.')}</p>
         <p className="title-sub">{t(
-          'Eight operations against scanme.nmap.org, the host the Nmap project keeps for practice, and a simulated training range. Capture the flags hidden in real scan output.',
-          'Οκτώ επιχειρήσεις στο scanme.nmap.org, τον υπολογιστή που διατηρεί το έργο Nmap για εξάσκηση, και σε ένα προσομοιωμένο δίκτυο εκπαίδευσης. Βρείτε τις σημαίες (flags) που κρύβονται σε πραγματική έξοδο σαρώσεων.',
+          'Ten operations: scan scanme.nmap.org, the host the Nmap project keeps for practice, and a simulated training range; then switch sides, catch your own scans with Suricata and respond to the incident.',
+          'Δέκα επιχειρήσεις: σαρώστε το scanme.nmap.org, τον υπολογιστή που διατηρεί το έργο Nmap για εξάσκηση, και ένα προσομοιωμένο δίκτυο εκπαίδευσης· μετά αλλάξτε πλευρά, πιάστε τις σαρώσεις σας με το Suricata και αντιμετωπίστε το περιστατικό.',
         )}</p>
         <div className="title-actions">
           <SkButton onClick={onPlay}>{started ? t('Continue', 'Συνέχεια') : t('Start operation 01', 'Έναρξη επιχείρησης 01')}</SkButton>
