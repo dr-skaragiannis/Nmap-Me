@@ -1,0 +1,36 @@
+{
+  "name": "nmaplab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "tauri": "bash scripts/tauri.sh",
+    "start": "node server/server.mjs",
+    "serve": "npm run build && node server/server.mjs",
+    "build:html": "tsc --noEmit && node scripts/build-html.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.2.5",
+    "@fontsource/play": "5.2.5",
+    "@tauri-apps/api": "2.12.5",
+    "pg": "8.16.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "4.7.0",
+    "jsdom": "^25.0.1",
+    "typescript": "5.9.3",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,26 @@
+# NmapLab reference rules: /etc/suricata/rules/local.rules
+# One rule per scan behaviour. Local sids start at 1000001.
+
+# Many bare SYNs from one source: a SYN (or connect) port scan.
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB SYN port scan"; flow:to_server; flags:S,CE; detection_filter:track by_src, count 20, seconds 10; classtype:attempted-recon; sid:1000001; rev:1;)
+
+# TCP with no flags at all never happens in real traffic: NULL scan (-sN).
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB NULL scan"; flags:0; classtype:attempted-recon; sid:1000002; rev:1;)
+
+# FIN+PSH+URG lit like a Christmas tree: Xmas scan (-sX).
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB Xmas scan"; flags:FPU; classtype:attempted-recon; sid:1000003; rev:1;)
+
+# A lone FIN without an open connection: FIN scan (-sF).
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB FIN scan"; flags:F; flow:stateless; classtype:attempted-recon; sid:1000004; rev:1;)
+
+# Echo requests to many addresses: ping sweep (-sn).
+alert icmp $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB ICMP ping sweep"; itype:8; detection_filter:track by_src, count 10, seconds 10; classtype:network-scan; sid:1000005; rev:1;)
+
+# Many UDP datagrams from one source: UDP scan (-sU).
+alert udp $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB UDP port scan"; detection_filter:track by_src, count 20, seconds 30; classtype:attempted-recon; sid:1000006; rev:1;)
+
+# The Nmap Scripting Engine announces itself in the User-Agent (like ET SCAN 2009358).
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"NMAPLAB Nmap Scripting Engine User-Agent"; flow:established,to_server; http.user_agent; content:"Nmap Scripting Engine"; nocase; classtype:web-application-attack; sid:1000007; rev:1;)
+
+# Nobody legitimate talks to the vault's hidden control port.
+alert tcp $EXTERNAL_NET any -> 10.10.10.66 47823 (msg:"NMAPLAB Connection to vault ghost port 47823"; flags:S; classtype:policy-violation; sid:1000008; rev:1;)
