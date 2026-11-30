@@ -9,7 +9,8 @@ import { useLang, useT } from '../app/i18n';
 import { Radar, type RadarRun } from './Radar';
 import { BadgeIcon } from './BadgeIcon';
 import { SkButton } from './Sakuga';
-import { serverUrl, setServerUrl } from '../game/cloud';
+import { localMode, serverUrl, setServerUrl } from '../game/cloud';
+import { exportDevice, importDevice } from '../game/localServer';
 import { exportRecord, importRecord } from '../game/analytics';
 import { loadProfile, localName, storeLocalName, storeProfile } from '../game/profile';
 import { applyTheme, loadTheme, type Theme } from '../app/theme';
@@ -244,8 +245,23 @@ export function Settings({ save, update, callsign, onClose, onReset, onImport, o
           <label className="btn ghost">{t('Import progress…', 'Εισαγωγή προόδου…')}<input type="file" accept=".json,application/json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
         </div>
         {ioMsg && <div className="pf-msg" role="status">{ioMsg}</div>}
+        {localMode() && <>
+          <h3>{t('This computer', 'Αυτός ο υπολογιστής')}</h3>
+          <p className="set-note">{t('Accounts, leaderboard, profiles and chat of this computer live in this browser. Back them up before you clear the browser, and restore them on another computer.', 'Οι λογαριασμοί, η κατάταξη, τα προφίλ και η συνομιλία αυτού του υπολογιστή βρίσκονται σε αυτόν τον φυλλομετρητή. Κρατήστε αντίγραφο πριν καθαρίσετε τον φυλλομετρητή και επαναφέρετέ το σε άλλον υπολογιστή.')}</p>
+          <div className="set-actions left">
+            <button className="btn" onClick={() => {
+              const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportDevice()], { type: 'application/json' }));
+              a.download = `nmaplab-device-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+            }}>{t('Back up this computer', 'Αντίγραφο ασφαλείας')}</button>
+            <label className="btn ghost">{t('Restore backup…', 'Επαναφορά αντιγράφου…')}<input type="file" accept=".json,application/json" hidden onChange={async (e) => {
+              const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+              const n = importDevice(await f.text());
+              setIoMsg(typeof n === 'string' ? n : t(`Restored ${n} operators. Sign in again.`, `Επαναφέρθηκαν ${n} χειριστές. Συνδεθείτε ξανά.`));
+            }} /></label>
+          </div>
+        </>}
         <h3>{t('Class server', 'Διακομιστής τάξης')}</h3>
-        <p className="set-note">{t('For accounts, the class leaderboard and chat. Leave empty to play offline. Your educator gives you the address.', 'Για λογαριασμούς, κατάταξη τάξης και συνομιλία. Αφήστε το κενό για παιχνίδι εκτός σύνδεσης. Τη διεύθυνση τη δίνει ο/η εκπαιδευτικός.')}</p>
+        <p className="set-note">{t(localMode() ? 'Optional: connect to a class server to share the leaderboard and chat with the whole class. Your educator gives you the address.' : 'For accounts, the class leaderboard and chat. Leave empty to play offline. Your educator gives you the address.', localMode() ? 'Προαιρετικά: συνδεθείτε σε διακομιστή τάξης για κοινή κατάταξη και συνομιλία με όλη την τάξη. Τη διεύθυνση τη δίνει ο/η εκπαιδευτικός.' : 'Για λογαριασμούς, κατάταξη τάξης και συνομιλία. Αφήστε το κενό για παιχνίδι εκτός σύνδεσης. Τη διεύθυνση τη δίνει ο/η εκπαιδευτικός.')}</p>
         <div className="set-actions left">
           <input className="set-input" value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://nmaplab.onrender.com" aria-label={t('Class server', 'Διακομιστής τάξης')} />
           <button className="btn ghost" onClick={() => { setServerUrl(server); onServer(); }}>{t('Connect', 'Σύνδεση')}</button>

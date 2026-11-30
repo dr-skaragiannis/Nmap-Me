@@ -10,9 +10,12 @@ Windows, a hidden service).
 Ένα παιχνιδοποιημένο, δίγλωσσο εργαστήριο αναγνώρισης δικτύων με το Nmap: έντεκα επιχειρήσεις,
 πραγματικές εντολές `nmap`, ζωντανό ραντάρ και σημαίες (flags) μέσα στην έξοδο των σαρώσεων.
 
-**Play:** https://dr-skaragiannis.github.io/Nmap-Me/ (static edition: saves in the browser, export/import
-of progress files, an educator view built from imported files). For accounts, the live class leaderboard,
-profiles, chat and the live educator view, deploy the server (below) and open
+**Play:** https://dr-skaragiannis.github.io/Nmap-Me/ (static edition, the same game as the server one).
+With no server it runs the server's API inside the browser (`src/game/localServer.ts`): callsign + PIN
+accounts, leaderboard with first bloods and live feed, profiles, chat and the live educator view, for
+everyone who uses that computer. Settings backs up and restores the whole computer; students on other
+computers export their progress and the educator imports the files. To share one leaderboard and chat
+across the whole class, deploy the server (below) and open
 `https://dr-skaragiannis.github.io/Nmap-Me/?server=https://<your-server>` or enter it in Settings.
 
 ## Operations
@@ -105,7 +108,9 @@ Check the recall and prediction flags against the real Nmap on Kali: `sudo bash 
 (no scans of scanme.nmap.org; probes only localhost and a documentation address). On Kali 2026.2 with
 Nmap 7.99 and Suricata 8.0.8 (30/11/2026): 26 of 26 checkable flags pass, all reference rules fire, and
 `npm test` passes there too, including `tests/game/solver.test.ts`, which plays all eleven operations in
-order through the lab terminal and finishes every objective with full XP.
+order through the lab terminal and finishes every objective with full XP. The static html/ edition was
+also played through its real interface in Chrome (sign up, every guide command typed in the terminal, every
+flag submitted): 83 of 83 objectives accepted, 2190/2190 XP, no page errors.
 
 ## Credits
 Impact effects and lettering: [Sakuga VFX](https://github.com/finktheartist/sakuga-vfx) (MIT),

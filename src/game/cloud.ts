@@ -4,6 +4,7 @@
 // game stays offline with its local save.
 import type { Save } from './progress';
 import type { Profile } from './profile';
+import { localApi } from './localServer';
 
 const TOKEN = 'nmaplab:token';
 const CALLSIGN = 'nmaplab:callsign';
@@ -28,9 +29,17 @@ export function serverUrl(): string {
 export function setServerUrl(url: string) { set(SERVER, url.trim().replace(/\/+$/, '') || null); online = null; }
 const api = (path: string) => serverUrl() + path;
 
+/**
+ * The static edition (npm run build:html) with no class server set runs the server's API inside the
+ * browser (localServer.ts): accounts, leaderboard, profiles, chat and the educator view on this device.
+ */
+export const IS_STATIC = import.meta.env.VITE_EDITION === 'static';
+export const localMode = () => IS_STATIC && !serverUrl();
+
 let online: Promise<boolean> | null = null;
-/** True when the server API answers. */
+/** True when the server API answers (always, in local mode). */
 export function apiAvailable(): Promise<boolean> {
+  if (localMode()) return Promise.resolve(true);
   online ??= fetch(api('/api/health'), { cache: 'no-store' }).then((r) => r.ok && (r.headers.get('content-type') ?? '').includes('json'), () => false);
   return online;
 }
@@ -45,6 +54,7 @@ const ROLE = 'nmaplab:role';
 export const storedRole = () => (get(ROLE) === 'educator' ? 'educator' : 'student');
 
 async function call<T>(path: string, init: RequestInit & { token?: string } = {}): Promise<T> {
+  if (localMode()) return (await localApi(path, init.method ?? 'GET', init.body ? JSON.parse(String(init.body)) : undefined, init.token)) as T;
   const r = await fetch(api(path), {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}) },

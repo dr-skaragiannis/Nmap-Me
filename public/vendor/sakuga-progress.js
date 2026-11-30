@@ -1,6 +1,6 @@
 // Sakuga Progress: a loading bar with a storm cloud riding the leading edge.
 // The cloud grows as the bar fills and drags back when it surges; wisps tear off it and speed lines trail it. Pebbles lift off a ground
-// line as the edge passes over them, and ゴゴゴゴ rumbles once it is under way. At 100 a burst goes off behind the bar with ドン!, a check
+// line as the edge passes over them, and RUMBLE (ΒΟΥΗ) rumbles once it is under way. At 100 a burst goes off behind the bar with BOOM! (ΜΠΑΜ!), a check
 // lands above it, and two small clouds are left on the ground.
 //
 // One file, no dependencies. Load it with a script tag and use <sakuga-progress label="Loading"></sakuga-progress>,
@@ -81,7 +81,7 @@ class SakugaProgress extends fx.Base {
           if (Math.random() < 0.16) ticks(lead + S * 1.1, top - S * 1.5, { dir: -0.7, n: 3, r: 4, len: 8, life: 0.35 }); } }
       if (!this.said && p > 0.3 && p < 0.9) { this.said = true; sfx('gogo', b.x - 34, top - 66, { size: 150, rot: -0.1, life: 2.9 }); ticks(b.x + 52, top - 84, { dir: -0.5, n: 2, r: 4, len: 10, life: 0.6 }); ticks(L + 8, top - 40, { dir: Math.PI + 0.3, n: 2, r: 4, len: 10, life: 0.6 }); }
     }
-    if (!this.doneAt && p >= 1) {   // the end: a burst behind the bar, ドン!, clouds all round
+    if (!this.doneAt && p >= 1) {   // the end: a burst behind the bar, BOOM! (ΜΠΑΜ!), clouds all round
       this.doneAt = this.t; const R = b.x + b.w / 2;
       if (this.vis) { burst(R - 74, b.y, { r: 92, spikes: 15, life: 0.5, layer: this.back }); burst(R - 60, b.y, { r: 40, life: 0.3 }); shards(R - 60, b.y, { n: 11, speed: 270, size: 7, life: 0.9, arc: 6.28 });
         for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + rnd(0.5); puff(R - 70 + Math.cos(a) * 70, b.y + Math.sin(a) * 34, { size: rnd(8, 13), n: 4, vx: Math.cos(a) * 46, vy: Math.sin(a) * 30 - 8, life: rnd(0.6, 1) }); }

@@ -1,7 +1,8 @@
 // The educator view: class statistics, scoreboard and charts. Online it reads the class
 // from the server (educators only); offline it reads progress files students exported.
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { claimEducator, fetchClass, type Session } from '../game/cloud';
+import { claimEducator, fetchClass, localMode, type Session } from '../game/cloud';
+import { deviceHasEducator } from '../game/localServer';
 import { classStats, importRecord, missionAxes, sanitizeSave, type PlayerRecord } from '../game/analytics';
 import { MISSIONS } from '../game/missions';
 import { blankProfile, sanitizeProfile } from '../game/profile';
@@ -21,64 +22,73 @@ export function Educator({ session, online, onSignIn }: { session: Session | nul
   const t = useT();
   const [roleTick, setRoleTick] = useState(0);
   const serverMode = online && session?.role === 'educator';
-  const [records, setRecords] = useState<PlayerRecord[]>(() => (serverMode ? [] : loadRoster()));
+  const device = localMode();
+  // live: the class from the server (or this device); roster: progress files imported from other computers.
+  const [live, setLive] = useState<PlayerRecord[]>([]);
+  const [roster, setRoster] = useState<PlayerRecord[]>(loadRoster);
   const [err, setErr] = useState('');
   const [when, setWhen] = useState<Date | null>(null);
 
   useEffect(() => {
-    if (!serverMode || !session) { setRecords(loadRoster()); return; }
+    if (!serverMode || !session) { setLive([]); return; }
     const pull = () => fetchClass(session).then((rows) => {
-      setRecords(rows.map((r) => ({ callsign: r.callsign, save: sanitizeSave(r.save), profile: r.profile ? sanitizeProfile(r.profile) : undefined, updated: r.updated_at })));
+      setLive(rows.map((r) => ({ callsign: r.callsign, save: sanitizeSave(r.save), profile: r.profile ? sanitizeProfile(r.profile) : undefined, updated: r.updated_at })));
       setWhen(new Date()); setErr('');
     }, (e: Error) => setErr(e.message));
     pull();
-    const id = setInterval(pull, 20000);
+    const id = setInterval(pull, device ? 5000 : 20000);
     return () => clearInterval(id);
-  }, [serverMode, session, roleTick]);
+  }, [serverMode, session, roleTick, device]);
 
   const importFiles = async (files: FileList | null) => {
     if (!files) return;
-    const next = [...records], bad: string[] = [];
+    const next = [...roster], bad: string[] = [];
     for (const f of Array.from(files)) {
       const r = importRecord(await f.text());
       if (typeof r === 'string') { bad.push(`${f.name}: ${r}`); continue; }
       const i = next.findIndex((x) => x.callsign.toLowerCase() === r.callsign.toLowerCase());
       if (i >= 0) next[i] = r; else next.push(r);
     }
-    setRecords(next); storeRoster(next); setErr(bad.join(' · '));
+    setRoster(next); storeRoster(next); setErr(bad.join(' · '));
   };
-  const remove = (callsign: string) => { const next = records.filter((r) => r.callsign !== callsign); setRecords(next); storeRoster(next); };
+  const remove = (callsign: string) => { const next = roster.filter((r) => r.callsign !== callsign); setRoster(next); storeRoster(next); };
+  const liveNames = new Set(live.map((r) => r.callsign.toLowerCase()));
+  const records = [...live, ...roster.filter((r) => !liveNames.has(r.callsign.toLowerCase()))];
+  const imported = new Set(roster.filter((r) => !liveNames.has(r.callsign.toLowerCase())).map((r) => r.callsign));
+  const source = serverMode
+    ? (device ? t('This device · live', 'Αυτή η συσκευή · ζωντανά') : t('Class server · live', 'Διακομιστής τάξης · ζωντανά'))
+    : t('Imported progress files', 'Εισαγμένα αρχεία προόδου');
 
   return (
     <div className="edu-view">
       <header className="edu-h">
         <div>
-          <span className="mp-eyebrow">{serverMode ? t('Class server · live', 'Διακομιστής τάξης · ζωντανά') : t('Imported progress files', 'Εισαγμένα αρχεία προόδου')}</span>
+          <span className="mp-eyebrow">{source}{serverMode && roster.length ? ` + ${roster.length} ${t('imported', 'εισαγμένα')}` : ''}</span>
           <h1>{t('Educator view', 'Προβολή εκπαιδευτικού')}</h1>
-          {when && <span className="codex-sub">{t('Updated', 'Ενημέρωση')} {when.toLocaleTimeString()} · {t('refreshes every 20 s', 'ανανέωση κάθε 20 δ.')}</span>}
+          {when && <span className="codex-sub">{t('Updated', 'Ενημέρωση')} {when.toLocaleTimeString()} · {device ? t('refreshes every 5 s', 'ανανέωση κάθε 5 δ.') : t('refreshes every 20 s', 'ανανέωση κάθε 20 δ.')}</span>}
         </div>
-        {!serverMode && (
-          <div className="edu-import">
-            <label className="btn">{t('Import student files…', 'Εισαγωγή αρχείων φοιτητών…')}
-              <input type="file" accept=".json,application/json" multiple hidden onChange={(e) => { importFiles(e.target.files); e.target.value = ''; }} />
-            </label>
-            {records.length > 0 && <button className="btn ghost" onClick={() => { setRecords([]); storeRoster([]); }}>{t('Clear', 'Καθαρισμός')}</button>}
-          </div>
-        )}
+        <div className="edu-import">
+          <label className="btn">{t('Import student files…', 'Εισαγωγή αρχείων φοιτητών…')}
+            <input type="file" accept=".json,application/json" multiple hidden onChange={(e) => { importFiles(e.target.files); e.target.value = ''; }} />
+          </label>
+          {roster.length > 0 && <button className="btn ghost" onClick={() => { setRoster([]); storeRoster([]); }}>{t('Clear imported', 'Καθαρισμός εισαγμένων')}</button>}
+        </div>
       </header>
-      {online && session && session.role !== 'educator' && <Claim session={session} onDone={() => setRoleTick((n) => n + 1)} />}
-      {online && !session && <p className="codex-sub">{t('Educators: sign in, then enter the educator code to see the whole class live.', 'Εκπαιδευτικοί: συνδεθείτε και δώστε τον κωδικό εκπαιδευτικού για να βλέπετε όλη την τάξη ζωντανά.')} <button className="link" onClick={onSignIn}>{t('Sign in', 'Σύνδεση')}</button></p>}
+      {online && session && session.role !== 'educator' && <Claim session={session} device={device} onDone={() => setRoleTick((n) => n + 1)} />}
+      {online && !session && <p className="codex-sub">{device
+        ? t('Educators: sign in on this computer, then enter the educator code to see every operator of this device live. Students on other computers hand in their progress files.', 'Εκπαιδευτικοί: συνδεθείτε σε αυτόν τον υπολογιστή και δώστε τον κωδικό εκπαιδευτικού για να βλέπετε ζωντανά όλους τους χειριστές της συσκευής. Οι φοιτητές σε άλλους υπολογιστές παραδίδουν τα αρχεία προόδου τους.')
+        : t('Educators: sign in, then enter the educator code to see the whole class live.', 'Εκπαιδευτικοί: συνδεθείτε και δώστε τον κωδικό εκπαιδευτικού για να βλέπετε όλη την τάξη ζωντανά.')} <button className="link" onClick={onSignIn}>{t('Sign in', 'Σύνδεση')}</button></p>}
       {!online && <p className="codex-sub">{t(
         'Offline: students export their progress (Settings → Export progress) and you import the files here. They stay in this browser.',
         'Εκτός σύνδεσης: οι φοιτητές εξάγουν την πρόοδό τους (Ρυθμίσεις → Εξαγωγή προόδου) και εσείς εισάγετε τα αρχεία εδώ. Μένουν σε αυτόν τον φυλλομετρητή.',
       )}</p>}
       {err && <div className="obj-wrong">{err}</div>}
-      {records.length ? <Dashboard records={records} onRemove={serverMode ? undefined : remove} /> : <p className="edu-empty">{t('No students yet.', 'Δεν υπάρχουν φοιτητές ακόμη.')}</p>}
+      {records.length ? <Dashboard records={records} onRemove={(c) => imported.has(c) && remove(c)} removable={imported} /> : <p className="edu-empty">{t('No students yet.', 'Δεν υπάρχουν φοιτητές ακόμη.')}</p>}
     </div>
   );
 }
 
-function Claim({ session, onDone }: { session: Session; onDone: () => void }) {
+function Claim({ session, device, onDone }: { session: Session; device: boolean; onDone: () => void }) {
   const t = useT();
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -91,11 +101,14 @@ function Claim({ session, onDone }: { session: Session; onDone: () => void }) {
       <label>{t('Educator code', 'Κωδικός εκπαιδευτικού')}<input type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></label>
       <button className="btn">{t('Unlock', 'Ξεκλείδωμα')}</button>
       {err && <span className="obj-wrong">{err}</span>}
+      {device && <span className="set-note">{deviceHasEducator()
+        ? t('This computer already has an educator code.', 'Αυτός ο υπολογιστής έχει ήδη κωδικό εκπαιδευτικού.')
+        : t('No educator on this computer yet: the code you type now becomes its educator code.', 'Δεν υπάρχει ακόμη εκπαιδευτικός σε αυτόν τον υπολογιστή: ο κωδικός που θα γράψετε γίνεται ο κωδικός του.')}</span>}
     </form>
   );
 }
 
-function Dashboard({ records, onRemove }: { records: PlayerRecord[]; onRemove?: (callsign: string) => void }) {
+function Dashboard({ records, onRemove, removable }: { records: PlayerRecord[]; onRemove?: (callsign: string) => void; removable?: Set<string> }) {
   const t = useT();
   const { lang } = useLang();
   const locale = useLocale();
@@ -127,7 +140,7 @@ function Dashboard({ records, onRemove }: { records: PlayerRecord[]; onRemove?: 
           <h2>{t('Scoreboard', 'Πίνακας βαθμολογίας')}</h2>
           <div className="lb-wrap">
             <table className="lb">
-              <thead><tr><th>#</th><th>{t('Operator', 'Χειριστής')}</th><th>XP</th><th>{t('Rank', 'Βαθμός')}</th><th>{t('Flags', 'Σημαίες')}</th><th>{t('Accuracy', 'Ακρίβεια')}</th><th>{t('With help', 'Με βοήθεια')}</th><th>{t('Progress', 'Πρόοδος')}</th><th>{t('Last seen', 'Τελευταία')}</th>{onRemove && <th />}</tr></thead>
+              <thead><tr><th>#</th><th>{t('Operator', 'Χειριστής')}</th><th>XP</th><th>{t('Rank', 'Βαθμός')}</th><th>{t('Flags', 'Σημαίες')}</th><th>{t('Accuracy', 'Ακρίβεια')}</th><th>{t('With help', 'Με βοήθεια')}</th><th>{t('Progress', 'Πρόοδος')}</th><th>{t('Last seen', 'Τελευταία')}</th>{removable?.size ? <th /> : null}</tr></thead>
               <tbody>
                 {cs.players.map((p, i) => {
                   const pr = prof(p.callsign);
@@ -138,7 +151,7 @@ function Dashboard({ records, onRemove }: { records: PlayerRecord[]; onRemove?: 
                       <td>{p.xp}</td><td>{pick(rankOf(p.xp).rank.name)}</td><td>{p.solved}</td><td>{pct(p.accuracy)}</td><td>{p.helped}</td>
                       <td><span className="mini-bars">{p.missions.map((v, j) => <i key={j} style={{ '--v': v } as React.CSSProperties} title={`${MISSIONS[j].n}: ${Math.round(v * 100)}%`} />)}</span></td>
                       <td>{p.updated ? new Date(p.updated).toLocaleDateString(locale) : '–'}</td>
-                      {onRemove && <td><button className="link" onClick={(e) => { e.stopPropagation(); onRemove(p.callsign); }}>✕</button></td>}
+                      {removable?.size ? <td>{removable.has(p.callsign) && onRemove && <button className="link" title="imported file" onClick={(e) => { e.stopPropagation(); onRemove(p.callsign); }}>✕</button>}</td> : null}
                     </tr>
                   );
                 })}

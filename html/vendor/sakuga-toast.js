@@ -1,4 +1,4 @@
-// Sakuga Toast: a notification that streaks in from the left as a smear with speed lines behind it, lands in a cloud of dust with ズザッ
+// Sakuga Toast: a notification that streaks in from the left as a smear with speed lines behind it, lands in a cloud of dust with SKRRT! (ΣΚΡΙΤΣ!)
 // in dotted letters, wobbles, and after a while leaves by shrinking.
 //
 // One file, no dependencies. Load it with a script tag, put <sakuga-toast></sakuga-toast> where the toast should appear, and call

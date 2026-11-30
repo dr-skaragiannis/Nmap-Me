@@ -1,6 +1,6 @@
 // Sign-in overlay and the shared leaderboard / CTF scoreboard.
 import { useEffect, useState, type FormEvent } from 'react';
-import { enter, fetchLeaderboard, fetchPlayers, fetchScoreboard, type LeaderRow, type Scoreboard, type Session } from '../game/cloud';
+import { enter, localMode, fetchLeaderboard, fetchPlayers, fetchScoreboard, type LeaderRow, type Scoreboard, type Session } from '../game/cloud';
 import { playerStats, sanitizeSave, type PlayerRecord } from '../game/analytics';
 import { blankProfile, loadProfile, localName, sanitizeProfile, type Profile } from '../game/profile';
 import { Avatar } from './Avatar';
@@ -27,7 +27,10 @@ export function SignIn({ onDone, onOffline }: { onDone: (s: Session, save: Save 
       <form className="si-card" onSubmit={submit}>
         <span className="mp-eyebrow">{t('Operator access', 'Πρόσβαση χειριστή')}</span>
         <h2>{mode === 'login' ? t('Sign in', 'Σύνδεση') : t('New operator', 'Νέος χειριστής')}</h2>
-        <p className="si-note">{t(
+        <p className="si-note">{localMode() ? t(
+          'Your progress is saved in this browser and you appear on the leaderboard of this computer, with everyone else who signs in here. Pick a callsign, not your real name.',
+          'Η πρόοδός σας αποθηκεύεται σε αυτόν τον φυλλομετρητή και εμφανίζεστε στην κατάταξη αυτού του υπολογιστή, μαζί με όσους συνδέονται εδώ. Διαλέξτε ψευδώνυμο, όχι το πραγματικό σας όνομα.',
+        ) : t(
           'Your progress is saved on the server and you appear on the class leaderboard. Pick a callsign, not your real name.',
           'Η πρόοδός σας αποθηκεύεται στον διακομιστή και εμφανίζεστε στον πίνακα κατάταξης της τάξης. Διαλέξτε ψευδώνυμο, όχι το πραγματικό σας όνομα.',
         )}</p>

@@ -1,6 +1,6 @@
 // The class channel: one room on the class server, polled every few seconds.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { deleteChat, fetchChat, sendChat, type ChatMsg, type Session } from '../game/cloud';
+import { deleteChat, fetchChat, localMode, sendChat, type ChatMsg, type Session } from '../game/cloud';
 import { sanitizeProfile } from '../game/profile';
 import { useLocale, useT } from '../app/i18n';
 import { Avatar } from './Avatar';
@@ -25,7 +25,7 @@ export function Chat({ session, online, onSignIn, onProfile }: { session: Sessio
       setMsgs((old) => [...old, ...m.filter((x) => !old.some((o) => o.id === x.id))].slice(-300));
     }, (e: Error) => alive && setErr(e.message));
     pull();
-    const id = setInterval(pull, 4000);
+    const id = setInterval(pull, localMode() ? 1500 : 4000);
     return () => { alive = false; clearInterval(id); };
   }, [online]);
   useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs.length]);
@@ -59,7 +59,8 @@ export function Chat({ session, online, onSignIn, onProfile }: { session: Sessio
     <div className="chat">
       <header className="chat-h">
         <h1>{t('Class channel', 'Κανάλι τάξης')}</h1>
-        <span className="codex-sub">{t('Be kind. No real names, no answers to flags: hints only.', 'Ευγένεια. Χωρίς πραγματικά ονόματα, χωρίς απαντήσεις σημαιών: μόνο υποδείξεις.')}</span>
+        <span className="codex-sub">{t('Be kind. No real names, no answers to flags: hints only.', 'Ευγένεια. Χωρίς πραγματικά ονόματα, χωρίς απαντήσεις σημαιών: μόνο υποδείξεις.')}
+          {localMode() && ` ${t('This channel is shared by everyone who signs in on this computer; a class server (Settings) connects the whole class.', 'Το κανάλι το μοιράζονται όσοι συνδέονται σε αυτόν τον υπολογιστή· ένας διακομιστής τάξης (Ρυθμίσεις) συνδέει όλη την τάξη.')}`}</span>
       </header>
       <ol className="chat-list" ref={list} aria-live="polite">
         {msgs.map((m) => {

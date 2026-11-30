@@ -1,6 +1,6 @@
 // Sakuga Button: a button that reacts like an anime impact frame.
 // Primary: press and it squashes flat with wedges above it. Let go and the button inverts for one frame and tilts, a spiky burst goes off
-// behind it with crystals and four clouds, ドン! lands above it, then it springs tall and smoke rings drift off. Call done() for a check and a glint.
+// behind it with crystals and four clouds, BOOM! (ΜΠΑΜ!) lands above it, then it springs tall and smoke rings drift off. Call done() for a check and a glint.
 // Secondary (variant="secondary"): a small squash and three wedges at the corner.
 //
 // One file, no dependencies. Load it with a script tag and use <sakuga-button>Confirm</sakuga-button>.
